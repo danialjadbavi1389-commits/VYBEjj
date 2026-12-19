@@ -1,0 +1,59 @@
+```yaml
+name: Build VYBE APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Project
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Find Android Project
+        id: project
+        run: |
+          FILE=$(find . -name settings.gradle.kts \
+            -not -path '*/.gradle/*' | head -n 1)
+
+          if [ -z "$FILE" ]; then
+            echo "ERROR: settings.gradle.kts not found!"
+            echo "Upload the complete Android project."
+            find . -maxdepth 4 -type f
+            exit 1
+          fi
+
+          DIR=$(dirname "$FILE")
+          echo "dir=$DIR" >> "$GITHUB_OUTPUT"
+
+      - name: Build VYBE APK
+        run: |
+          gradle -p "${{ steps.project.outputs.dir }}" \
+            :app:assembleDebug
+
+      - name: Upload VYBE APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: VYBE-APK
+          path: ${{ steps.project.outputs.dir }}/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+```
